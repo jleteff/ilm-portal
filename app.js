@@ -80,12 +80,25 @@ const legend=()=>`<div class="legend">${Object.keys(TAGS).map(k=>'<span>'+tag(k)
 const meter=(l,v,max,txt)=>`<div class="meter"><span>${l}</span><div class="bar"><i style="width:${Math.min(100,max?v/max*100:0)}%"></i></div><span class="muted">${txt??v+'/'+max}</span></div>`;
 
 /* ---------- navigation ---------- */
-const NAV=[['Overview',[['start','Start here'],['today','Today'],['audit','Curriculum audit'],['roadmap','Roadmap']]],
+const NAV_OLD=[['Overview',[['start','Start here'],['today','Today'],['audit','Curriculum audit'],['roadmap','Roadmap']]],
  ['Practice',[['review','Review cards'],['alphabet','Alphabet lab'],['trace','Trace and write'],['texts','Your texts'],['quran','Quran companion'],['quiz','Quizzes']]],
  ['Library',[['compare','Abrahamic comparison'],['timeline','Timeline'],['sunnishia','Sunni and Shia'],['sources','Sources']]],
  ['Life',[['dearborn','Dearborn tracker'],['journal','Journal'],['assess','Monthly gates']]],
  ['Data',[['voice','Voice and audio'],['backup','Backup and handoff'],['about','About and license']]]];
-function renderNav(cur){$('#nav').innerHTML=NAV.map(([g,items])=>`<div class="ng">${g}</div>`+items.map(([id,l])=>`<a href="#${id}" class="${id===cur?'on':''}">${l}${id==='review'&&stat().due?`<span class="dot">${stat().due}</span>`:''}</a>`).join('')).join('')}
+const NAV_LABEL=Object.fromEntries(NAV_OLD.flatMap(g=>g[1]));
+const NAV=[['Home',['start','today']],['Practice',['review','alphabet','trace','texts','quran','quiz']],['Library',['compare','timeline','sunnishia','sources']],['Plan',['roadmap','assess','journal','dearborn','audit']],['Settings',['voice','backup','about']]].map(([g,ids])=>[g,ids.filter(id=>NAV_LABEL[id]).map(id=>[id,NAV_LABEL[id]])]);
+const NAV_ICON={Home:'M3 11l9-8 9 8M5 10v10h14V10',Practice:'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3',Library:'M4 5h6v14H4zM12 5h8v14h-8z',Plan:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',Settings:'M4 7h16M4 12h16M4 17h16M9 5v4M15 10v4M8 15v4'};
+UI.navOpen={};UI.sheet=null;
+const groupOf=id=>(NAV.find(g=>g[1].some(x=>x[0]===id))||[])[0];
+const navLink=(id,l)=>`<a href="#${id}" data-cur="${id}">${l}${id==='review'&&stat().due?`<span class="dot">${stat().due}</span>`:''}</a>`;
+const seenStart=()=>{try{return localStorage.getItem('ilm-seen-start')==='1'}catch(e){return true}};
+function renderNav(cur){
+  const cg=groupOf(cur);
+  $('#nav').innerHTML=NAV.map(([g,items])=>{const open=UI.navOpen[g]!==undefined?UI.navOpen[g]:g===cg;
+    return `<button class="ng" data-a="ng-toggle" data-g="${g}" aria-expanded="${open}">${g}<span class="chev" aria-hidden="true">${open?'▾':'▸'}</span></button><div class="gl" ${open?'':'hidden'}>${items.map(([id,l])=>navLink(id,l).replace('<a ',`<a class="${id===cur?'on':''}" `)).join('')}</div>`}).join('');
+  const tb=$('#tabbar');if(tb)tb.innerHTML=NAV.map(([g])=>`<button data-a="tab" data-g="${g}" class="${g===cg?'on':''}${UI.sheet===g?' open':''}" aria-expanded="${UI.sheet===g}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${NAV_ICON[g]}"/></svg><span>${g}</span>${g==='Practice'&&stat().due?'<i class="dot"></i>':''}</button>`).join('');
+  const sh=$('#sheet');if(sh){const g=NAV.find(x=>x[0]===UI.sheet);sh.hidden=!g;sh.innerHTML=g?`<div class="sh-h">${g[0]}</div>`+g[1].map(([id,l])=>navLink(id,l).replace('<a ',`<a class="${id===cur?'on':''}" `)).join(''):''}
+}
 
 /* ---------- views ---------- */
 function vToday(){
@@ -436,6 +449,7 @@ function vVoice(){
   ${vs.length?`<div class="stack">${vs.map(v=>`<div class="card"><div class="row" style="justify-content:space-between"><div><b>${esc(v.name)}</b> <span class="muted small">${esc(v.lang)}${v.localService?' · on device':' · online'}</span>${cur&&cur.voiceURI===v.voiceURI?' <span class="tag t-D">In use</span>':''}</div><div class="row"><button class="btn sm" data-a="voice-prev" data-u="${esc(v.voiceURI)}">Preview</button><button class="btn sm pri" data-a="voice-use" data-u="${esc(v.voiceURI)}">Use this voice</button></div></div></div>`).join('')}</div>`
   :`<div class="card rub"><p class="small"><b>No Arabic voice was found.</b> The list may still be loading, so wait a moment and reload. On a Mac you can add one in System Settings, Accessibility, Spoken Content, System Voice, Manage Voices (look for Arabic). On iPhone: Settings, Accessibility, Spoken Content, Voices, Arabic. Voice names and menus vary by system version.</p><button class="btn sm" data-a="refresh">Check again</button></div>`}
   <div class="card" style="margin-top:12px"><h3>Speed</h3><div class="row"><label for="spd" style="margin:0">Speech speed</label><select id="spd" data-ch="rate">${[[.55,'Very slow'],[.75,'Slow (default)'],[.9,'Natural'],[1,'Fast']].map(([r,l])=>`<option value="${r}" ${Math.abs(rate-r)<.01?'selected':''}>${l}</option>`).join('')}</select><button class="btn sm" data-a="voice-prev" data-u="">Preview</button></div><p class="small muted">Preview says: ${esc(sample)} (marḥaban, kayfa ḥāluk? "Hello, how are you?")</p></div>
+  <h2>Appearance</h2><div class="card"><p class="small">Colour theme for the whole portal.</p><div class="row">${[['manuscript','Classic'],['yemen','Yemen'],['islam','Islam']].map(x=>`<button class="btn sm ${(S.settings.skin||'manuscript')===x[0]?'on':''}" data-a="skin" data-k="${x[0]}">${x[1]}</button>`).join('')}</div></div>
   <h2>Headphones and Bluetooth</h2>
   <div class="card"><p class="small">A web page cannot choose where spoken voices play. The browser hands them to the operating system, so they go wherever the system sends them. If the voice comes out of the laptop speaker while your headphones are connected, try these in order:</p>
   <ol class="small"><li>Connect the headphones, then choose them in System Settings, Sound, Output (Mac) or in the device's audio menu.</li><li>Press the test tone below. If the beep reaches your headphones but the voice does not, the system may send spoken voices to a different output. On a Mac, check System Settings, Sound, Sound Effects, "Play sound effects through". I am not certain this is the cause, so treat it as something to try.</li><li>Try another browser. Safari, Chrome and Firefox route speech differently.</li></ol>
@@ -563,8 +577,8 @@ const TRA={
 const VIEWS={trace:vTrace,start:vStart,voice:vVoice,about:vAbout,texts:vTexts,today:vToday,audit:vAudit,roadmap:vRoad,alphabet:vAlpha,review:vReview,quiz:vQuiz,quran:vQuran,compare:vCompare,timeline:vTimeline,sunnishia:vSS,dearborn:vDearborn,journal:vJournal,assess:vAssess,sources:vSources,backup:vBackup};
 let curView='today';
 function render(keepScroll){
-  const id=(location.hash||'#today').slice(1);curView=VIEWS[id]?id:'today';
-  document.documentElement.dataset.skin=S.settings.skin||'yemen';const y=window.scrollY;$('#main').innerHTML=VIEWS[curView]();renderNav(curView);badge();
+  const id=(location.hash||(seenStart()?'#today':'#start')).slice(1);curView=VIEWS[id]?id:'today';
+  document.documentElement.dataset.skin=S.settings.skin||'yemen';const y=window.scrollY;$('#main').innerHTML=VIEWS[curView]();renderNav(curView);badge();if(curView==='start'){try{localStorage.setItem('ilm-seen-start','1')}catch(e){}}
   if(curView==='alphabet')initPad();
   if(curView==='trace')initTrace();
   if(curView==='backup')initDl();
@@ -596,6 +610,8 @@ function startQuiz(k){
 /* ---------- actions ---------- */
 const A={
   skin:b=>{S.settings.skin=b.dataset.k;save();render(true)},
+  'ng-toggle':b=>{const g=b.dataset.g,cur=groupOf(curView),open=UI.navOpen[g]!==undefined?UI.navOpen[g]:g===cur;UI.navOpen[g]=!open;renderNav(curView)},
+  tab:b=>{UI.sheet=UI.sheet===b.dataset.g?null:b.dataset.g;renderNav(curView)},
   go:b=>{location.hash=b.dataset.h},
   refresh:()=>render(true),
   'tm-set':b=>{UI.timer.left=+b.dataset.m*60;UI.timer.run=false;clearInterval(UI.timer.id);render(true)},
@@ -708,6 +724,9 @@ window.addEventListener('hashchange',()=>render());
 load();render();
 if(window.speechSynthesis){speechSynthesis.getVoices();speechSynthesis.addEventListener&&speechSynthesis.addEventListener('voiceschanged',()=>{if(location.hash==='#voice')render(true)})}
 window.addEventListener('hashchange',()=>{spStop();qStop()});
-})();
 
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+document.addEventListener('click',e=>{if(!UI.sheet)return;if(e.target.closest('#sheet a')||(!e.target.closest('#sheet')&&!e.target.closest('#tabbar'))){UI.sheet=null;renderNav(curView)}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.sheet){UI.sheet=null;renderNav(curView)}});
+})();
